@@ -311,9 +311,8 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('review-soop-id').value = '';
     var isVerifiedStreamer = window.onyuAuthState && window.onyuAuthState.role === 'streamer';
     document.getElementById('review-promote').closest('.review-promote-toggle').hidden = !!isVerifiedStreamer;
-    document.getElementById('review-promote-help').hidden = !!isVerifiedStreamer;
-    if (isVerifiedStreamer) document.getElementById('review-promote-help').textContent = '인증된 스트리머의 방송국 정보가 후기에 자동으로 표시됩니다.';
-    document.getElementById('commission-prompt').hidden = true;
+    document.getElementById('review-promote-help').hidden = false;
+    document.getElementById('review-promote-help').textContent = isVerifiedStreamer ? '인증된 스트리머라 닉네임·아이디를 입력하지 않아도 방송국 정보가 후기에 자동으로 표시돼요.' : '선택하면 후기와 함께 스트리머 닉네임 및 SOOP 아이디가 공개되고, 스트리머 인증 신청도 접수돼요.';
     onyuShowScreen('review');
   });
 
@@ -339,8 +338,9 @@ document.addEventListener('DOMContentLoaded', function () {
     var help = document.getElementById('review-promote-help');
     if (toggle) toggle.hidden = verifiedStreamer;
     if (help) {
-      help.hidden = verifiedStreamer;
-      if (verifiedStreamer) help.textContent = '인증된 스트리머의 방송국 정보가 후기에 자동으로 표시됩니다.';
+      // 인증 스트리머는 입력 없이 서버가 인증 정보로 방송국을 표시한다 → 안내 문구만 보여 준다.
+      help.hidden = false;
+      help.textContent = verifiedStreamer ? '인증된 스트리머라 닉네임·아이디를 입력하지 않아도 방송국 정보가 후기에 자동으로 표시돼요.' : '선택하면 후기와 함께 스트리머 닉네임 및 SOOP 아이디가 공개되고, 스트리머 인증 신청도 접수돼요.';
     }
   });
 
@@ -354,14 +354,19 @@ document.addEventListener('DOMContentLoaded', function () {
       : '신청은 무료, 시청자들과 통합 캐시로 함께 모금해요.';
     document.getElementById('commission-prompt-go').textContent = isStreamer ? '내 게임 신청하기' : '게임 신청하기';
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 2026-11-30: 후기 화면에 붙이지 않고, 저장 문구를 잠깐 보여 준 뒤 다음 단계 화면으로 넘긴다.
     setTimeout(function () {
-      box.hidden = false;
+      document.getElementById('commission-step-done').textContent = document.getElementById('review-status').textContent || '후기를 저장했어요. 고마워요!';
+      onyuShowScreen('commission-step');
+      document.getElementById('screen-commission-step').scrollTop = 0;
       if (!reduce) { box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in'); }
       if (typeof window.onyuTelemetryTrack === 'function') window.onyuTelemetryTrack('commission_prompt_shown');
-    }, reduce ? 0 : 400);
+    }, reduce ? 600 : 1200);
   }
   document.getElementById('commission-prompt-later').addEventListener('click', function () {
-    document.getElementById('commission-prompt').hidden = true;
+    if (typeof window.onyuTelemetryTrack === 'function') window.onyuTelemetryTrack('return_to_title');
+    onyuSwapScreen('title');
+    onyuMaybeShowBootSplash(function () { onyuSwapScreen('title'); });
   });
   document.getElementById('commission-prompt-go').addEventListener('click', function () {
     if (typeof window.onyuTelemetryTrack === 'function') window.onyuTelemetryTrack('commission_prompt_click');
