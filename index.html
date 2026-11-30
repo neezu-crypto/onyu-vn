@@ -62,7 +62,7 @@
         <button class="title-menu-item" id="title-gallery">갤러리</button>
         <button class="title-menu-item" id="title-save">저장 · 불러오기</button>
         <button class="title-menu-item" id="title-settings">설정</button>
-        <p class="title-hint">로그인·인증 계정 무료 플레이 · 새 게임 시작 시 전체화면</p>
+        <p class="title-hint">가입·로그인 없이 무료 플레이 · 이름·이메일 입력 없음 · 새 게임 시작 시 전체화면</p>
       </div>
     </div>
   </section>
@@ -153,7 +153,7 @@
     <div class="scroll-inner review-inner">
       <div class="scroll-head">
         <p class="scroll-title">이번 이야기는 어땠나요?</p>
-        <p class="scroll-sub">후기는 계정별 최신 1건으로 저장되며 갤러리에 <b>익명</b>으로 공개돼요. 계정 이름·이메일은 표시되지 않아요. 방송국 홍보를 선택할 때만 입력한 닉네임과 SOOP 아이디가 함께 표시돼요.</p>
+        <p class="scroll-sub">후기는 계정별 최신 1건으로 저장되며 갤러리에 <b>익명</b>으로 공개돼요. 계정 이름·이메일은 표시되지 않아요. 방송국 홍보를 선택하고 스트리머 인증을 마친 경우에만 인증된 닉네임과 SOOP 아이디가 함께 표시돼요.</p>
       </div>
       <fieldset class="review-rating" id="review-rating" aria-label="별점 선택">
         <legend class="review-label">별점</legend>
@@ -168,13 +168,8 @@
       <label class="review-label" for="review-text">플레이 후기</label>
       <textarea id="review-text" class="review-textarea" maxlength="1000" placeholder="이야기를 마친 소감을 들려주세요. (최대 1,000자)" rows="8"></textarea>
       <label class="review-promote-toggle"><input type="checkbox" id="review-promote"> 스트리머 방송국 홍보하기</label>
-      <p class="review-promote-help" id="review-promote-help">선택하면 후기와 함께 스트리머 닉네임 및 SOOP 아이디가 공개되고, 스트리머 인증 신청도 접수돼요.</p>
-      <div class="review-promote-fields" id="review-promote-fields" hidden>
-        <label class="review-label" for="review-nickname">스트리머 닉네임</label>
-        <input class="review-profile-input" id="review-nickname" type="text" maxlength="20" autocomplete="nickname" placeholder="방송 닉네임">
-        <label class="review-label" for="review-soop-id">SOOP 아이디</label>
-        <input class="review-profile-input" id="review-soop-id" type="text" maxlength="20" autocomplete="off" placeholder="영문·숫자 2~20자">
-      </div>
+      <p class="review-promote-help" id="review-promote-help">체크하고 저장하면 SOOP 검색으로 본인 방송국을 찾아 쪽지로 인증해요. 인증이 끝나면 후기에 방송국이 표시돼요.</p>
+      <div class="review-promote-fields" id="review-promote-fields" hidden></div>
       <div class="review-actions">
         <button type="button" class="review-save-btn" id="review-save-btn">후기 저장</button>
         <button type="button" class="review-title-btn" id="review-title-btn">타이틀 화면</button>
@@ -527,7 +522,7 @@
   <script src="js/engine.js?v=20261127-engine2"></script>
   <script src="js/screens.js?v=20261003-1"></script>
   <script src="js/menus.js?v=20261127-engine2"></script>
-  <script src="js/main.js?v=20261130-commission-step2"></script>
+  <script src="js/main.js?v=20261201-promote2"></script>
   <script src="js/soop-donation-refresh-controller.js?v=20261102-soop-token-refresh-prep"></script>
   <script src="js/soop-donation-events.js?v=20261126-test-threshold"></script>
   <script src="js/soop-chat-connection.js?v=20261116-soop-chat-connect"></script>
@@ -537,6 +532,6 @@
   <script src="js/telemetry.js?v=20261124-cost1"></script>
   <script src="js/devbar.js"></script>
   <script src="js/devbar-links.js"></script>
-  <script type="module" src="js/auth.js?v=20261128-kit4"></script>
+  <script type="module" src="js/auth.js?v=20261201-anon1"></script>
 </body>
 </html>

@@ -274,7 +274,7 @@ const ADMIN_ACCESS_MODE_LABELS = {
   streamer: '스트리머 모드',
   viewer: '일반 로그인 유저',
 };
-const FREE_ACCESS_NOTICE = 'Google 또는 Kakao 로그인, 혹은 스트리머 인증을 완료하면 온이유 게임을 무료로 이용할 수 있습니다.';
+const FREE_ACCESS_NOTICE = '온이유 게임은 가입·로그인 없이 무료로 플레이할 수 있어요. 로그인은 다른 기기에서 이어하기용 선택 사항이에요.';
 let pendingGameStartAuthorization = false;
 
 window.onyuAuthState = {
@@ -556,7 +556,7 @@ const seriesLogin = createSeriesLogin({
   auth, functions, source: 'onyu-vn',
   soopSearchScript: './js/soop-verify-search.js?v=20261118-svs1',
   title: '계정을 보호해 주세요',
-  intro: 'Google·카카오 계정이나 스트리머 인증으로 로그인하면 무료로 플레이할 수 있어요.',
+  intro: '로그인은 선택이에요. 다른 기기에서 이어하거나 스트리머 기능을 쓸 때 필요해요.',
   reloadAfterSwitch: true,
   onChange: async () => {
     if (typeof window.onyuTelemetryTrack === 'function') window.onyuTelemetryTrack('login_success', { provider: 'series' });
@@ -580,7 +580,8 @@ async function ensureGameAccess() {
   await window.onyuAuthReady;
   await refreshAccessState();
   const s = window.onyuAuthState;
-  if (!s.isAdmin && !s.authenticated) {
+  // 2026-12-01: 일반 플레이는 로그인 없이 시작(익명 세션). 서버가 canStartGame으로 최종 판정한다.
+  if (!s.user) {
     pendingGameStartAuthorization = false;
     const button = lastGameActionButton;
     hide(confirmOverlay);

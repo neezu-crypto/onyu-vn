@@ -173,7 +173,7 @@ function onyuPrepareChapterEntry(chapterId, options) {
     var preauthorized = typeof consumeAuthorization === 'function' && consumeAuthorization();
     if (!preauthorized) {
       if (window.onyuNotifyFreeAccess) window.onyuNotifyFreeAccess();
-      else alert('로그인 또는 스트리머 인증 계정으로 무료로 이용할 수 있습니다.');
+      else alert('게임을 준비하고 있어요. 잠시 후 다시 시도해 주세요.');
     }
     access = Promise.resolve(preauthorized);
   } else if (typeof window.onyuEnsureGameAccess === 'function') {
@@ -182,14 +182,14 @@ function onyuPrepareChapterEntry(chapterId, options) {
       var consumeAuthorization = window.onyuConsumeGameStartAuthorization;
       if (typeof consumeAuthorization === 'function' && !consumeAuthorization()) {
         if (window.onyuNotifyFreeAccess) window.onyuNotifyFreeAccess();
-        else alert('로그인 또는 스트리머 인증 계정으로 무료로 이용할 수 있습니다.');
+        else alert('게임을 준비하고 있어요. 잠시 후 다시 시도해 주세요.');
         return false;
       }
       return true;
     });
   } else {
     if (window.onyuNotifyFreeAccess) window.onyuNotifyFreeAccess();
-    else alert('로그인 또는 스트리머 인증 계정으로 무료로 이용할 수 있습니다.');
+    else alert('게임을 준비하고 있어요. 잠시 후 다시 시도해 주세요.');
     access = Promise.resolve(false);
   }
   return Promise.resolve(access).then(function (allowed) {
@@ -307,12 +307,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('review-promote').checked = false;
     document.getElementById('review-promote-fields').hidden = true;
-    document.getElementById('review-nickname').value = '';
-    document.getElementById('review-soop-id').value = '';
     var isVerifiedStreamer = window.onyuAuthState && window.onyuAuthState.role === 'streamer';
-    document.getElementById('review-promote').closest('.review-promote-toggle').hidden = !!isVerifiedStreamer;
+    document.getElementById('review-promote').closest('.review-promote-toggle').hidden = false; // 2026-12-01: 인증 스트리머도 홍보 선택(체크할 때만 공개)
     document.getElementById('review-promote-help').hidden = false;
-    document.getElementById('review-promote-help').textContent = isVerifiedStreamer ? '인증된 스트리머라 닉네임·아이디를 입력하지 않아도 방송국 정보가 후기에 자동으로 표시돼요.' : '선택하면 후기와 함께 스트리머 닉네임 및 SOOP 아이디가 공개되고, 스트리머 인증 신청도 접수돼요.';
+    document.getElementById('review-promote-help').textContent = isVerifiedStreamer ? '체크하면 인증된 방송국 정보(닉네임·SOOP 아이디)가 후기와 함께 공개돼요. 따로 입력할 필요 없어요.' : '체크하고 저장하면 SOOP 검색으로 본인 방송국을 찾아 쪽지로 인증해요. 인증이 끝나면 후기에 방송국이 표시돼요.';
     onyuShowScreen('review');
   });
 
@@ -329,18 +327,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
   document.getElementById('review-promote').addEventListener('change', function () {
-    document.getElementById('review-promote-fields').hidden = !this.checked;
+    var streamer = window.onyuAuthState && window.onyuAuthState.role === 'streamer';
+    document.getElementById('review-promote-fields').hidden = !this.checked || streamer; // 인증 스트리머는 입력 없이 서버가 채움
   });
 
   document.addEventListener('onyu-auth-changed', function (event) {
     var verifiedStreamer = event.detail && event.detail.role === 'streamer';
     var toggle = document.querySelector('.review-promote-toggle');
     var help = document.getElementById('review-promote-help');
-    if (toggle) toggle.hidden = verifiedStreamer;
+    if (toggle) toggle.hidden = false;
     if (help) {
       // 인증 스트리머는 입력 없이 서버가 인증 정보로 방송국을 표시한다 → 안내 문구만 보여 준다.
       help.hidden = false;
-      help.textContent = verifiedStreamer ? '인증된 스트리머라 닉네임·아이디를 입력하지 않아도 방송국 정보가 후기에 자동으로 표시돼요.' : '선택하면 후기와 함께 스트리머 닉네임 및 SOOP 아이디가 공개되고, 스트리머 인증 신청도 접수돼요.';
+      help.textContent = verifiedStreamer ? '체크하면 인증된 방송국 정보(닉네임·SOOP 아이디)가 후기와 함께 공개돼요. 따로 입력할 필요 없어요.' : '체크하고 저장하면 SOOP 검색으로 본인 방송국을 찾아 쪽지로 인증해요. 인증이 끝나면 후기에 방송국이 표시돼요.';
     }
   });
 
@@ -379,8 +378,6 @@ document.addEventListener('DOMContentLoaded', function () {
     var text = reviewText.value.trim();
     var rating = Number(window.onyuReviewRating || 0);
     var promote = document.getElementById('review-promote').checked;
-    var nickname = document.getElementById('review-nickname').value.trim();
-    var soopId = document.getElementById('review-soop-id').value.trim().toLowerCase();
     if (saveBtn.disabled) return;
     if (!text) {
       status.textContent = '후기 내용을 입력해 주세요.';
@@ -394,10 +391,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       status.textContent = '별점을 선택해 주세요.';
       document.getElementById('review-rating').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (promote && (!nickname || !/^[a-z0-9]{2,20}$/.test(soopId))) {
-      status.textContent = !nickname ? '스트리머 닉네임을 입력해 주세요.' : 'SOOP 아이디는 영문 소문자·숫자 2~20자로 입력해 주세요.';
       return;
     }
     if (window.ONYU_STATE.lastEndingId !== 'lover') {
@@ -414,17 +407,13 @@ document.addEventListener('DOMContentLoaded', function () {
     reviewText.disabled = true;
     status.textContent = '';
     try {
-      var saved = await window.onyuSubmitPlayerReview({ endingId: 'lover', review: text, rating: rating, promoteBroadcast: promote, nickname: promote ? nickname : '', soopId: promote ? soopId : '' });
+      var saved = await window.onyuSubmitPlayerReview({ endingId: 'lover', review: text, rating: rating, promoteBroadcast: promote });
       saveBtn.classList.add('is-saved');
       status.textContent = '후기가 저장됐어요.';
-      if (saved && saved.promoteRequested && typeof window.onyuRequestStreamerVerification === 'function') {
-        try {
-          await window.onyuRequestStreamerVerification({ nickname: saved.nickname || nickname, soopId: saved.soopId || soopId });
-          status.textContent = '후기가 저장됐고 스트리머 인증 신청도 접수됐어요.';
-        } catch (verificationError) {
-          console.error('후기 연동 스트리머 인증 신청 실패:', verificationError);
-          status.textContent = '후기는 저장됐지만 인증 신청은 접수되지 않았어요. 설정에서 다시 신청해 주세요.';
-        }
+      if (saved && saved.promotePending && typeof window.onyuOpenStreamerModal === 'function') {
+        // 2026-12-01: 직접 입력 대신 SOOP 검색 + 쪽지 인증. 인증이 끝나면 서버가 후기에 방송국을 반영한다.
+        status.textContent = '후기가 저장됐어요. 스트리머 인증을 마치면 후기에 방송국이 표시돼요.';
+        window.onyuOpenStreamerModal();
       }
       setTimeout(function () { saveBtn.hidden = true; }, 380);
       onyuShowCommissionPrompt();
@@ -699,7 +688,7 @@ document.addEventListener('DOMContentLoaded', function () {
     ready.catch(function () {});
     var access = typeof window.onyuEnsureGameAccess === 'function'
       ? window.onyuEnsureGameAccess()
-      : (window.onyuNotifyFreeAccess ? window.onyuNotifyFreeAccess() : alert('로그인 또는 스트리머 인증 계정으로 무료로 이용할 수 있습니다.'), Promise.resolve(false));
+      : (window.onyuNotifyFreeAccess ? window.onyuNotifyFreeAccess() : alert('게임을 준비하고 있어요. 잠시 후 다시 시도해 주세요.'), Promise.resolve(false));
     Promise.resolve(access).then(function (allowed) {
       newGameAccessChecking = false;
       if (allowed) startNewGameAfterAccess(ready);
