@@ -567,16 +567,19 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function requestDonationPreparationConsent() {
     var authState = window.onyuAuthState || {};
-    if (authState.role !== 'streamer') return Promise.resolve(true);
-    //  2026-12-02: 후원 연동(준비 동의+SOOP 연결)을 마치면 스트리머로, 하지 않으면 일반 이용자로 이번 게임을 시작한다.
-    authState.playAsViewer = false;
+    //  2026-12-02: 로그인·인증과 관계없이 모든 이용자에게 묻는다. 후원 연동(준비 동의+SOOP 연결)을 마치면
+    //  스트리머로(꾸민 의상은 별풍선 후원으로), 하지 않으면 일반 이용자로 이번 게임을 시작한다.
+    authState.playAsStreamer = false;
+    if (!authState.user) return Promise.resolve(true);
     if (typeof window.onyuGetDonationIntegrationStatus !== 'function') {
       window.alert('방송 후원 연동 동의 상태를 확인할 수 없습니다. 동의 후에 게임을 시작할 수 있습니다.');
       return Promise.resolve(false);
     }
     return window.onyuGetDonationIntegrationStatus().then(function (status) {
       //  2026-12-02: 게임 시작 때 준비 동의와 SOOP 방송 연결을 한 번에 받는다. 연결(active)까지 됐으면 바로 시작.
-      if (status.status === 'active') return true;
+      if (status.status === 'active') { authState.playAsStreamer = true; return true; }
+      //  SOOP 연결이 열리지 않은 동안(서버 스위치)은 묻지 않고 일반 이용자로 시작한다.
+      if (status.sdkAvailable !== true) return true;
       var startAtConnect = status.status === 'preparing';
       var overlay = document.getElementById('onyu-donation-consent-overlay');
       var checkbox = document.getElementById('onyu-donation-consent-check');
@@ -622,6 +625,7 @@ document.addEventListener('DOMContentLoaded', function () {
         function checkConnected() {
           return window.onyuGetDonationIntegrationStatus().then(function (latest) {
             if (latest && latest.status === 'active') {
+              (window.onyuAuthState || {}).playAsStreamer = true;
               if (typeof window.onyuRefreshDonationIntegrationControl === 'function') window.onyuRefreshDonationIntegrationControl();
               finish(true);
             }
@@ -629,7 +633,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         //  준비 동의 다음 단계: SOOP 동의 팝업을 열고, 연결되면(BroadcastChannel 알림 또는 3초마다 상태 확인) 게임을 시작한다.
         function startAsViewer() {
-          (window.onyuAuthState || {}).playAsViewer = true;
+          (window.onyuAuthState || {}).playAsStreamer = false;
           finish(true);
         }
         function showConnectStep() {

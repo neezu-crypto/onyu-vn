@@ -999,3 +999,6 @@ button { font-family: inherit; }
 @media (max-width:420px){.commission-prompt-actions{flex-direction:column}.commission-prompt-go,.commission-prompt-later{width:100%}}
 
 .review-promote-toggle[hidden]{display:none!important}
+
+/* 2026-12-02: 스트리머 인증은 플레이 후기 홍보에서만 — 일반 로그인 창의 선택지 숨김 */
+html.onyu-hide-streamer-choice .sk-choice[data-sk="streamer"]{display:none!important}

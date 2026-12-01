@@ -59,7 +59,7 @@ let onyuDiagTimer = null;
 function onyuDiag(event, detail) {
   if (!ONYU_DIAG_ENABLED) return;
   const s = window.onyuAuthState || {};
-  if (s.role !== 'streamer') return;
+  if (!s.user) return;
   onyuDiagQueue.push({ event, at: Date.now(), detail: detail || {} });
   if (onyuDiagQueue.length > 40) onyuDiagQueue.splice(0, onyuDiagQueue.length - 40);
   if (!onyuDiagTimer) onyuDiagTimer = setTimeout(flushOnyuDiag, 3000);
@@ -181,7 +181,7 @@ function disconnectOnyuSoopChat() {
 // 실제 연동(active)인 인증 스트리머 탭에서만 Chat SDK에 붙는다. Access Token은 메모리에만 둔다.
 async function connectOnyuSoopChat() {
   const s = window.onyuAuthState;
-  if (soopChatConnection || s.role !== 'streamer' || s.donationIntegrationStatus !== 'active' || s.donationSdkApproved !== true || !s.donationClientId) return false;
+  if (soopChatConnection || !s.user || s.donationIntegrationStatus !== 'active' || s.donationSdkApproved !== true || !s.donationClientId) return false;
   if (typeof window.createOnyuSoopChatConnection !== 'function') return false;
   onyuDiag('chat-connect-start');
   const tokens = (await refreshSoopChatTokenFn({ reconnect: true })).data || {};
@@ -487,7 +487,8 @@ async function refreshAccessState() {
 
 async function refreshDonationIntegrationControl() {
   if (!donationIntegrationRowEl) return;
-  if (window.onyuAuthState.role !== 'streamer') { window.onyuAuthState.donationSdkApproved = false; donationIntegrationRowEl.hidden = true; return; }
+  //  2026-12-02: 인증과 관계없이 로그인 세션(익명 포함)이 있으면 연동 상태를 읽는다(게임 시작 때 연동한 이용자).
+  if (!window.onyuAuthState.user) { window.onyuAuthState.donationSdkApproved = false; donationIntegrationRowEl.hidden = true; return; }
   donationIntegrationRowEl.hidden = false; donationIntegrationToggleEl.disabled = true;
   try {
     const data = await window.onyuGetDonationIntegrationStatus();
@@ -563,7 +564,13 @@ const seriesLogin = createSeriesLogin({
     await refreshAccessState();
   },
 });
-function openLoginModal(options) { hide(confirmOverlay); seriesLogin.open(options || {}); }
+//  2026-12-02: 온이유는 스트리머 인증 신청을 플레이 후기의 "스트리머 방송국 홍보하기"에서만 받는다.
+//  일반 로그인 창에서는 "스트리머 인증하기" 선택지를 숨기고, 후기 흐름(streamer: true)으로 열 때만 인증 화면을 쓴다.
+function openLoginModal(options) {
+  const opts = options || {};
+  document.documentElement.classList.toggle('onyu-hide-streamer-choice', opts.streamer !== true);
+  hide(confirmOverlay); seriesLogin.open(opts);
+}
 function openStreamerModal() { openLoginModal({ streamer: true }); }
 
 const STREAMER_DONATION_PENDING_NOTICE = 'SOOP 후원 연동을 준비 중입니다.\n스트리머 계정 플레이는 후원 연동이 열린 뒤 이용할 수 있어요. 조금만 기다려 주세요.';
@@ -602,7 +609,8 @@ async function ensureGameAccess() {
   // 승인되기 전에는 새 게임·이어하기·챕터 불러오기 모두 진입을 막고 안내한다.
   // 2026-11-24: 막는 기준은 서버 스위치(sdkAvailable)다. 스트리머별 SOOP 연결(sdkApproved)은
   // 게임 진입 때 받는 준비 동의 뒤 설정에서 하므로, 그것을 기준으로 막으면 누구도 들어갈 수 없다.
-  if (s.role === 'streamer' && s.donationSdkAvailable !== true) {
+  //  2026-12-02: 연결이 닫혀 있어도 막지 않는다(그때는 동의 창 없이 일반 이용자로 시작). 아래 조건은 꺼 둠.
+  if (false && s.role === 'streamer' && s.donationSdkAvailable !== true) {
     pendingGameStartAuthorization = false;
     window.alert(STREAMER_DONATION_PENDING_NOTICE);
     return false;
