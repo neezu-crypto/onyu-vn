@@ -573,7 +573,9 @@ document.addEventListener('DOMContentLoaded', function () {
       return Promise.resolve(false);
     }
     return window.onyuGetDonationIntegrationStatus().then(function (status) {
-      if (status.status === 'preparing' || status.status === 'active') return true;
+      //  2026-12-02: 게임 시작 때 준비 동의와 SOOP 방송 연결을 한 번에 받는다. 연결(active)까지 됐으면 바로 시작.
+      if (status.status === 'active') return true;
+      var startAtConnect = status.status === 'preparing';
       var overlay = document.getElementById('onyu-donation-consent-overlay');
       var checkbox = document.getElementById('onyu-donation-consent-check');
       var accept = document.getElementById('onyu-donation-consent-accept');
@@ -597,8 +599,62 @@ document.addEventListener('DOMContentLoaded', function () {
           accept.onclick = null;
           decline.onclick = null;
           checkbox.onchange = null;
+          stopConnectWait();
+          if (connectStep) connectStep.hidden = true;
+          if (consentActions) consentActions.hidden = false;
+          if (checkbox.parentElement) checkbox.parentElement.hidden = false;
           document.removeEventListener('keydown', onKeyDown);
           resolve(shouldStart);
+        }
+        var connectStep = document.getElementById('onyu-donation-connect-step');
+        var consentActions = document.getElementById('onyu-donation-consent-actions');
+        var connectGo = document.getElementById('onyu-donation-connect-go');
+        var connectSkip = document.getElementById('onyu-donation-connect-skip');
+        var connectStatus = document.getElementById('onyu-donation-connect-status');
+        var connectTimer = null;
+        var connectChannel = null;
+        function stopConnectWait() {
+          if (connectTimer) { clearInterval(connectTimer); connectTimer = null; }
+          if (connectChannel) { try { connectChannel.close(); } catch (_) { /* 무시 */ } connectChannel = null; }
+        }
+        function checkConnected() {
+          return window.onyuGetDonationIntegrationStatus().then(function (latest) {
+            if (latest && latest.status === 'active') {
+              if (typeof window.onyuRefreshDonationIntegrationControl === 'function') window.onyuRefreshDonationIntegrationControl();
+              finish(true);
+            }
+          }).catch(function () { /* 다음 확인에서 다시 본다 */ });
+        }
+        //  준비 동의 다음 단계: SOOP 동의 팝업을 열고, 연결되면(BroadcastChannel 알림 또는 3초마다 상태 확인) 게임을 시작한다.
+        function showConnectStep() {
+          if (!connectStep || !connectGo || !connectSkip) { finish(true); return; }
+          if (consentActions) consentActions.hidden = true;
+          if (checkbox.parentElement) checkbox.parentElement.hidden = true;
+          errorEl.hidden = true;
+          connectStep.hidden = false;
+          connectGo.disabled = false;
+          connectGo.onclick = function () {
+            connectGo.disabled = true;
+            if (connectStatus) connectStatus.textContent = 'SOOP 동의 화면에서 연결을 마쳐 주세요. 연결되면 자동으로 게임이 시작됩니다.';
+            Promise.resolve(window.onyuStartSoopChatConsent()).then(function () {
+              stopConnectWait();
+              if (typeof BroadcastChannel === 'function') {
+                connectChannel = new BroadcastChannel('onyu-soop-consent');
+                connectChannel.onmessage = function (event) { if (event.data && event.data.type === 'connected') checkConnected(); };
+              }
+              var started = Date.now();
+              connectTimer = setInterval(function () {
+                if (Date.now() - started > 10 * 60 * 1000) { stopConnectWait(); connectGo.disabled = false; if (connectStatus) connectStatus.textContent = '연결이 확인되지 않았어요. 다시 눌러 연결하거나 연결 없이 시작해 주세요.'; return; }
+                checkConnected();
+              }, 3000);
+            }).catch(function (error) {
+              console.error('SOOP 방송 연결 시작 실패:', error);
+              connectGo.disabled = false;
+              if (connectStatus) connectStatus.textContent = 'SOOP 연결을 시작하지 못했어요. 다시 시도하거나 연결 없이 시작해 주세요.';
+            });
+          };
+          connectSkip.onclick = function () { finish(true); };
+          connectGo.focus();
         }
         function onKeyDown(event) {
           if (event.key === 'Escape') finish(false);
@@ -625,7 +681,7 @@ document.addEventListener('DOMContentLoaded', function () {
               if (!verified || verified.status !== 'preparing') throw new Error('서버에서 동의 저장을 확인하지 못했습니다.');
             }
             if (typeof window.onyuRefreshDonationIntegrationControl === 'function') await window.onyuRefreshDonationIntegrationControl();
-            finish(true);
+            showConnectStep();
           } catch (error) {
             console.error('방송 후원 연동 준비 동의 저장 실패:', error);
             var persisted = false;
@@ -635,7 +691,7 @@ document.addEventListener('DOMContentLoaded', function () {
             } catch (_) { /* 확인할 수 없으면 동의가 저장되지 않은 것으로 처리한다. */ }
             if (persisted) {
               if (typeof window.onyuRefreshDonationIntegrationControl === 'function') await window.onyuRefreshDonationIntegrationControl();
-              finish(true);
+              showConnectStep();
               return;
             }
             errorEl.textContent = '동의 기록을 저장하지 못해 게임을 시작할 수 없습니다. 연결을 확인한 뒤 다시 시도하거나 동의하지 않고 나가 주세요.';
@@ -646,7 +702,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         overlay.hidden = false;
         document.addEventListener('keydown', onKeyDown);
-        checkbox.focus();
+        if (startAtConnect) showConnectStep(); else checkbox.focus();
       });
     }).catch(function (error) {
       console.error('방송 후원 연동 준비 상태 확인 실패:', error);
