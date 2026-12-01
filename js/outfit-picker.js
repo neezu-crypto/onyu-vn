@@ -91,7 +91,7 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
   // 스트리머로 플레이할 때(관리자의 스트리머 모드 포함)는 꾸민 의상을 카드로 직접
   // 고를 수 없고, 의상 선택 화면이 열린 동안 받은 LIVE 별풍선 후원(서버 세션 1회
   // 확정)으로만 해금된다. 그 밖의 접근 허가 역할은 기존처럼 바로 선택한다.
-  var donationOnly = !!(window.onyuAuthState && window.onyuAuthState.role === 'streamer');
+  var donationOnly = !!(window.onyuAuthState && window.onyuAuthState.role === 'streamer' && window.onyuAuthState.playAsViewer !== true);
   var hasFreeGameAccess = !donationOnly && !!(window.onyuAuthState && window.onyuAuthState.canStartGame);
   onyuEl.outfitPaidCard.classList.toggle('is-paid', !hasFreeGameAccess);
   onyuEl.outfitPaidCard.classList.remove('is-nudge');
@@ -125,7 +125,7 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
   var outfitPickerFinished = false;
   var donationEventGate = null;
   var donationEventHandler = null;
-  if (window.onyuAuthState && window.onyuAuthState.role === 'streamer' && window.onyuAuthState.donationSdkApproved === true && typeof window.onyuRegisterOutfitDonationSession === 'function') {
+  if (window.onyuAuthState && window.onyuAuthState.role === 'streamer' && window.onyuAuthState.playAsViewer !== true && window.onyuAuthState.donationSdkApproved === true && typeof window.onyuRegisterOutfitDonationSession === 'function') {
     window.onyuRegisterOutfitDonationSession({ chapterId: chapterId }).then(function (result) {
       donationSessionId = result && result.enabled ? String(result.sessionId || '') : '';
       if (outfitPickerFinished && donationSessionId && typeof window.onyuCloseOutfitDonationSession === 'function') {

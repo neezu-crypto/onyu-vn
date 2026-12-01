@@ -568,6 +568,8 @@ document.addEventListener('DOMContentLoaded', function () {
   function requestDonationPreparationConsent() {
     var authState = window.onyuAuthState || {};
     if (authState.role !== 'streamer') return Promise.resolve(true);
+    //  2026-12-02: 후원 연동(준비 동의+SOOP 연결)을 마치면 스트리머로, 하지 않으면 일반 이용자로 이번 게임을 시작한다.
+    authState.playAsViewer = false;
     if (typeof window.onyuGetDonationIntegrationStatus !== 'function') {
       window.alert('방송 후원 연동 동의 상태를 확인할 수 없습니다. 동의 후에 게임을 시작할 수 있습니다.');
       return Promise.resolve(false);
@@ -626,6 +628,10 @@ document.addEventListener('DOMContentLoaded', function () {
           }).catch(function () { /* 다음 확인에서 다시 본다 */ });
         }
         //  준비 동의 다음 단계: SOOP 동의 팝업을 열고, 연결되면(BroadcastChannel 알림 또는 3초마다 상태 확인) 게임을 시작한다.
+        function startAsViewer() {
+          (window.onyuAuthState || {}).playAsViewer = true;
+          finish(true);
+        }
         function showConnectStep() {
           if (!connectStep || !connectGo || !connectSkip) { finish(true); return; }
           if (consentActions) consentActions.hidden = true;
@@ -653,11 +659,11 @@ document.addEventListener('DOMContentLoaded', function () {
               if (connectStatus) connectStatus.textContent = 'SOOP 연결을 시작하지 못했어요. 다시 시도하거나 연결 없이 시작해 주세요.';
             });
           };
-          connectSkip.onclick = function () { finish(true); };
+          connectSkip.onclick = function () { startAsViewer(); };
           connectGo.focus();
         }
         function onKeyDown(event) {
-          if (event.key === 'Escape') finish(false);
+          if (event.key === 'Escape') finish(false); // 창 닫기 = 시작 취소
         }
         checkbox.checked = false;
         accept.disabled = true;
@@ -665,10 +671,7 @@ document.addEventListener('DOMContentLoaded', function () {
         errorEl.hidden = true;
         errorEl.textContent = '';
         checkbox.onchange = function () { accept.disabled = !checkbox.checked; };
-        decline.onclick = function () {
-          finish(false);
-          window.alert('필수 동의에 동의하지 않아 게임을 시작하지 않았습니다.');
-        };
+        decline.onclick = function () { startAsViewer(); };
         accept.onclick = async function () {
           if (!checkbox.checked || accept.disabled) return;
           accept.disabled = true;
