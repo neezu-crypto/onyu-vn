@@ -636,17 +636,20 @@ document.addEventListener('DOMContentLoaded', function () {
           (window.onyuAuthState || {}).playAsStreamer = false;
           finish(true);
         }
-        function showConnectStep() {
+        //  popup: 동의 버튼을 누른 순간 미리 열어 둔 창 → 바로 SOOP 동의 화면으로 보낸다(버튼은 늘 2개만 보임).
+        function showConnectStep(popup) {
           if (!connectStep || !connectGo || !connectSkip) { finish(true); return; }
           if (consentActions) consentActions.hidden = true;
           if (checkbox.parentElement) checkbox.parentElement.hidden = true;
           errorEl.hidden = true;
           connectStep.hidden = false;
           connectGo.disabled = false;
-          connectGo.onclick = function () {
+          connectGo.onclick = function () { runConnect(null); };
+          function runConnect(prePopup) {
             connectGo.disabled = true;
             if (connectStatus) connectStatus.textContent = 'SOOP 동의 화면에서 연결을 마쳐 주세요. 연결되면 자동으로 게임이 시작됩니다.';
-            Promise.resolve(window.onyuStartSoopChatConsent()).then(function () {
+            Promise.resolve(window.onyuStartSoopChatConsent(prePopup)).then(function () {
+              connectGo.disabled = false;
               stopConnectWait();
               if (typeof BroadcastChannel === 'function') {
                 connectChannel = new BroadcastChannel('onyu-soop-consent');
@@ -662,9 +665,10 @@ document.addEventListener('DOMContentLoaded', function () {
               connectGo.disabled = false;
               if (connectStatus) connectStatus.textContent = 'SOOP 연결을 시작하지 못했어요. 다시 시도하거나 연결 없이 시작해 주세요.';
             });
-          };
+          }
           connectSkip.onclick = function () { startAsViewer(); };
-          connectGo.focus();
+          connectGo.textContent = popup ? 'SOOP 창 다시 열기' : 'SOOP 방송 연결하기';
+          if (popup) runConnect(popup); else connectGo.focus();
         }
         function onKeyDown(event) {
           if (event.key === 'Escape') finish(false); // 창 닫기 = 시작 취소
@@ -680,6 +684,8 @@ document.addEventListener('DOMContentLoaded', function () {
           if (!checkbox.checked || accept.disabled) return;
           accept.disabled = true;
           decline.disabled = true;
+          //  클릭한 그 순간에 빈 창을 열어 둬야 팝업 차단 없이 SOOP 동의 화면을 바로 띄울 수 있다.
+          var prePopup = typeof window.onyuOpenSoopConsentPopup === 'function' ? window.onyuOpenSoopConsentPopup() : null;
           try {
             if (typeof window.onyuSetDonationIntegrationPreparation !== 'function') throw new Error('동의 저장 기능을 사용할 수 없습니다.');
             var saved = await window.onyuSetDonationIntegrationPreparation(true);
@@ -688,7 +694,7 @@ document.addEventListener('DOMContentLoaded', function () {
               if (!verified || verified.status !== 'preparing') throw new Error('서버에서 동의 저장을 확인하지 못했습니다.');
             }
             if (typeof window.onyuRefreshDonationIntegrationControl === 'function') await window.onyuRefreshDonationIntegrationControl();
-            showConnectStep();
+            showConnectStep(prePopup);
           } catch (error) {
             console.error('방송 후원 연동 준비 동의 저장 실패:', error);
             var persisted = false;
@@ -698,9 +704,10 @@ document.addEventListener('DOMContentLoaded', function () {
             } catch (_) { /* 확인할 수 없으면 동의가 저장되지 않은 것으로 처리한다. */ }
             if (persisted) {
               if (typeof window.onyuRefreshDonationIntegrationControl === 'function') await window.onyuRefreshDonationIntegrationControl();
-              showConnectStep();
+              showConnectStep(prePopup);
               return;
             }
+            if (prePopup && !prePopup.closed) prePopup.close();
             errorEl.textContent = '동의 기록을 저장하지 못해 게임을 시작할 수 없습니다. 연결을 확인한 뒤 다시 시도하거나 동의하지 않고 나가 주세요.';
             errorEl.hidden = false;
             accept.disabled = !checkbox.checked;

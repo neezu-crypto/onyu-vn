@@ -124,6 +124,7 @@ window.stopOnyuSoopTokenRefresh = function () {
 // 팝업은 클릭 직후 같은 출처의 빈 창으로 먼저 열어야 차단되지 않고, 그 창의 sessionStorage에 값을 넣을 수 있다.
 const ONYU_SOOP_POPUP_KEY = 'onyuSoopOauthPopup';
 const ONYU_SOOP_CHANNEL = 'onyu-soop-consent';
+window.onyuOpenSoopConsentPopup = function () { return openOnyuSoopConsentPopup(); };
 function openOnyuSoopConsentPopup() {
   const width = 520;
   const height = 760;
@@ -135,8 +136,9 @@ function openOnyuSoopConsentPopup() {
     return null;
   }
 }
-window.onyuStartSoopChatConsent = async function () {
-  const popup = openOnyuSoopConsentPopup();
+//  prePopup: 클릭 직후 미리 연 빈 창(게임 시작 동의 버튼은 서버 저장을 기다린 뒤라 여기서 열면 차단됨).
+window.onyuStartSoopChatConsent = async function (prePopup) {
+  const popup = prePopup && !prePopup.closed ? prePopup : openOnyuSoopConsentPopup();
   let data;
   try {
     data = (await startSoopChatConsentFn()).data || {};
