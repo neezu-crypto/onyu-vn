@@ -145,7 +145,7 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
             // 후원 반영 연출(약 2.5초) 뒤에 꾸민 의상으로 진행한다. 연출 중 카드 클릭은 막는다.
             if (!outfitPickerFinished && !selecting) {
               selecting = true;
-              onyuCelebrateOutfitDonation(reduceMotion, function () { selecting = false; choose(choice.paid, null); });
+              onyuCelebrateOutfitDonation(reduceMotion, function () { selecting = false; choose(choice.paid, null, 'donation'); });
             }
             return true;
           });
@@ -171,7 +171,7 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
     donationEventHandler = null;
   }
 
-  function finish(prefix) {
+  function finish(prefix, via) {
     onyuActiveOutfitPicker = null;
     outfitPickerFinished = true;
     closeDonationEventBridge();
@@ -187,6 +187,8 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
     if (typeof window.onyuTelemetryTrack === 'function') window.onyuTelemetryTrack('outfit_selected', {
       chapterId: chapterId,
       outfitId: prefix === choice.paid ? 'paid' : 'free',
+      // 2026-12-05: 꾸민 의상이 후원·이용권·결제 확인 중 어디서 왔는지(무료는 'free').
+      via: prefix === choice.paid ? (via || 'unknown') : 'free',
       accessMode: window.onyuAuthState && window.onyuAuthState.accessMode || 'viewer',
     });
     onyuEl.outfitPickerOverlay.classList.remove('is-active');
@@ -208,14 +210,14 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
   // 지연될 수 있다. pointerup을 먼저 소비하고 한 번만 선택을 확정해 카드 터치를
   // 안정적으로 처리한다.
   var selecting = false;
-  function choose(prefix, event) {
+  function choose(prefix, event, via) {
     if (event) {
       event.preventDefault();
       event.stopPropagation();
     }
     if (selecting) return;
     selecting = true;
-    finish(prefix);
+    finish(prefix, via);
   }
 
   function closeConfirm() {
@@ -233,7 +235,7 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
       event.stopPropagation();
     }
     if (selecting || promptOpen) return;
-    if (hasFreeGameAccess) { selecting = true; finish(choice.paid); return; }
+    if (hasFreeGameAccess) { selecting = true; finish(choice.paid, 'access'); return; }
     if (donationOnly) {
       // 후원 전용: 눌러도 선택되지 않고 안내 배지만 한 번 흔들어 조건을 알린다.
       var card = onyuEl.outfitPaidCard;
@@ -255,7 +257,7 @@ function onyuMaybeShowOutfitPicker(chapterId, onDone) {
     choose: function (event) { choose(choice.free, event); },
     choosePaid: handlePaidCard,
   };
-  onyuEl.outfitConfirmYes.onclick = function () { closeConfirm(); finish(choice.paid); };
+  onyuEl.outfitConfirmYes.onclick = function () { closeConfirm(); finish(choice.paid, 'confirm'); };
   onyuEl.outfitConfirmNo.onclick = function () {
     if (typeof window.onyuTelemetryTrack === 'function') {
       window.onyuTelemetryTrack('outfit_selection_cancelled', { chapterId: chapterId, reason: 'payment_prompt' });
