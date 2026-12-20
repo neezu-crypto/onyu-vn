@@ -19,3 +19,7 @@ reference/
 
 # 내부 문서(기획·설계·심사 준비)는 로컬 전용
 docs/
+# 기획·설계 문서는 로컬 전용(2026-12-20)
+/LOGIN_DESIGN.md
+/PROMO_POST_TEMPLATE.md
+/UI_HIDE_DESIGN.md
