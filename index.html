@@ -414,6 +414,19 @@
     </div>
   </section>
 
+  <div class="onyu-auth-overlay onyu-donation-consent-overlay" id="onyu-series-login-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="onyu-series-login-title">
+    <div class="onyu-auth-panel onyu-donation-consent-panel">
+      <p class="onyu-auth-kicker">STREAMER LOGIN</p>
+      <h2 id="onyu-series-login-title">스트리머로 시작할까요?</h2>
+      <p class="onyu-donation-consent-intro">방송 중에 SOOP으로 한 번 로그인하면 스트리머 인증과 후원 연동이 함께 끝나요. 의상 선택 화면에서 한 번에 별풍선 50개 이상 후원되면 꾸민 의상이 열려요.</p>
+      <p class="onyu-donation-consent-intro">게임 진행 안내: SOOP 방송 중에 게임을 시작하면 공개 방송 번호·시작 시각과 진행 챕터를 기록해, 방송 종료 후 공개 다시보기의 해당 시점 링크를 운영자만 확인합니다. 최대 2주 보관 후 삭제합니다.</p>
+      <div class="onyu-auth-actions">
+        <button type="button" id="onyu-series-login-go">SOOP으로 로그인</button>
+        <button type="button" id="onyu-series-login-skip" class="is-secondary">연동하지 않고 일반 이용자로 시작</button>
+      </div>
+    </div>
+  </div>
+
   <div class="onyu-auth-overlay onyu-donation-consent-overlay" id="onyu-donation-consent-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="onyu-donation-consent-title">
     <div class="onyu-auth-panel onyu-donation-consent-panel">
       <p class="onyu-auth-kicker">BROADCAST DONATION LINK</p>
@@ -510,7 +523,7 @@
   <script src="js/engine.js?v=20261127-engine2"></script>
   <script src="js/screens.js?v=20261003-1"></script>
   <script src="js/menus.js?v=20261127-engine2"></script>
-  <script src="js/main.js?v=20261202-guestlink2"></script>
+  <script src="js/main.js?v=20261223-sooplogin"></script>
   <script src="js/soop-donation-refresh-controller.js?v=20261102-soop-token-refresh-prep"></script>
   <script src="js/soop-donation-events.js?v=20261126-test-threshold"></script>
   <script src="js/soop-chat-connection.js?v=20261116-soop-chat-connect"></script>
@@ -520,6 +533,6 @@
   <script src="js/telemetry.js?v=20261124-cost1"></script>
   <script src="js/devbar.js"></script>
   <script src="js/devbar-links.js"></script>
-  <script type="module" src="js/auth.js?v=20261202-guestlink2"></script>
+  <script type="module" src="js/auth.js?v=20261223-sooplogin"></script>
 </body>
 </html>

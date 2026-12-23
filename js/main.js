@@ -565,6 +565,34 @@ document.addEventListener('DOMContentLoaded', function () {
     newGameBtn.setAttribute('aria-busy', newGamePreparing ? 'true' : 'false');
     newGameBtn.textContent = newGamePreparing ? '게임을 시작하는 중' : '새 게임';
   }
+  function askSeriesLogin(authState) {
+    var overlay = document.getElementById('onyu-series-login-overlay');
+    var go = document.getElementById('onyu-series-login-go');
+    var skip = document.getElementById('onyu-series-login-skip');
+    if (!overlay || !go || !skip) return true;
+    return new Promise(function (resolve) {
+      function end(start) {
+        overlay.hidden = true; go.onclick = null; skip.onclick = null;
+        document.removeEventListener('keydown', onKeyDown);
+        resolve(start);
+      }
+      function onKeyDown(event) { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) end(false); }
+      go.onclick = function () {
+        window.onyuOpenSoopSeriesLogin(function () {
+          return window.onyuGetDonationIntegrationStatus().then(function (latest) {
+            if (!latest || latest.status !== 'active') return;
+            authState.playAsStreamer = true;
+            if (typeof window.onyuRefreshDonationIntegrationControl === 'function') window.onyuRefreshDonationIntegrationControl();
+            end(true);
+          });
+        });
+      };
+      skip.onclick = function () { authState.playAsStreamer = false; end(true); };
+      overlay.hidden = false;
+      document.addEventListener('keydown', onKeyDown);
+      go.focus();
+    });
+  }
   function requestDonationPreparationConsent() {
     var authState = window.onyuAuthState || {};
     //  2026-12-02: 로그인·인증과 관계없이 모든 이용자에게 묻는다. 후원 연동(준비 동의+SOOP 연결)을 마치면
@@ -578,6 +606,8 @@ document.addEventListener('DOMContentLoaded', function () {
     return window.onyuGetDonationIntegrationStatus().then(function (status) {
       //  2026-12-02: 게임 시작 때 준비 동의와 SOOP 방송 연결을 한 번에 받는다. 연결(active)까지 됐으면 바로 시작.
       if (status.status === 'active') { authState.playAsStreamer = true; return true; }
+      //  2026-12-23 SOOP 통합 로그인이 열려 있으면 로그인·인증·후원 연동을 한 번에 받는다(동의는 로그인 창에서).
+      if (status.seriesAvailable === true) return askSeriesLogin(authState);
       //  SOOP 연결이 열리지 않은 동안(서버 스위치)은 묻지 않고 일반 이용자로 시작한다.
       if (status.sdkAvailable !== true) return true;
       var startAtConnect = status.status === 'preparing';

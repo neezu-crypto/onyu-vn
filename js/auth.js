@@ -12,7 +12,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.16.0/firebase-functions.js';
-import { createSeriesLogin } from './series-login.js?v=20261220-kit5';
+import { createSeriesLogin } from './series-login.js?v=20261223-kit9';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAZcjQPHphENs-Bb7IfdL2qTtOMhJrRP54',
@@ -79,8 +79,28 @@ const ONYU_SOOP_NONCE_KEY = 'onyuSoopOauthNonce';
 let soopChatConnection = null;
 let soopTokenRefreshController = null;
 
+// SOOP 통합 로그인의 후원 연동(2026-12-23, 시리즈 공용). 관리센터 스위치가 켜져 있을 때만 서버에 묻는다.
+// 팬페이지 룰렛과 같은 연동을 쓰므로 토큰·의상 선택 확정은 공용 함수(soopSeriesDonation)가 처리한다.
+const seriesDonationFn = httpsCallable(functions, 'soopSeriesDonation');
+let seriesDonationLinked = false;
+async function seriesDonation(data) { return (await seriesDonationFn(data)).data || {}; }
+async function readSeriesDonationStatus() {
+  seriesDonationLinked = false;
+  try {
+    if (!(await seriesLogin.soopLoginAvailable())) return null;
+    const s = await seriesDonation({ action: 'status' });
+    seriesDonationLinked = s.connected === true;
+    return s.connected || s.available ? s : null;
+  } catch (error) { console.warn('SOOP 통합 로그인 후원 연동 확인 실패:', error); return null; }
+}
+// 온이유에서 통합 로그인 창을 연다. 마치면 onDone을 부른다.
+window.onyuOpenSoopSeriesLogin = function (onDone) { openLoginModal({ streamer: true, then: onDone }); };
+
 window.onyuGetDonationIntegrationStatus = async function () {
-  const data = (await getDonationIntegrationStatusFn()).data || {};
+  const series = await readSeriesDonationStatus();
+  const data = series && series.connected
+    ? { status: 'active', sdkApproved: true, sdkAvailable: true, clientId: series.clientId, expiresAt: series.expiresAt, series: true }
+    : { ...((await getDonationIntegrationStatusFn()).data || {}), seriesAvailable: !!series };
   window.onyuAuthState.donationIntegrationStatus = String(data.status || 'not-prepared');
   window.onyuAuthState.donationSdkApproved = data.sdkApproved === true;
   window.onyuAuthState.donationSdkAvailable = data.sdkAvailable === true;
@@ -101,7 +121,7 @@ window.startOnyuSoopTokenRefresh = function (chatSdk, expiresInSeconds, applyAcc
     onState,
     refresh: async function () {
       try {
-        return (await refreshSoopChatTokenFn({})).data || {};
+        return seriesDonationLinked ? await seriesDonation({ action: 'token' }) : (await refreshSoopChatTokenFn({})).data || {};
       } catch (error) {
         const code = String(error && error.code || '');
         if (/functions\/(unavailable|deadline-exceeded|resource-exhausted)$/.test(code) || !code) throw error;
@@ -186,7 +206,9 @@ async function connectOnyuSoopChat() {
   if (soopChatConnection || !s.user || s.donationIntegrationStatus !== 'active' || s.donationSdkApproved !== true || !s.donationClientId) return false;
   if (typeof window.createOnyuSoopChatConnection !== 'function') return false;
   onyuDiag('chat-connect-start');
-  const tokens = (await refreshSoopChatTokenFn({ reconnect: true })).data || {};
+  const tokens = seriesDonationLinked ? await seriesDonation({ action: 'token', reconnect: true }) : (await refreshSoopChatTokenFn({ reconnect: true })).data || {};
+  // 팬페이지 룰렛이 같은 순간에 갱신 중이면 잠시 뒤 다시 시도한다.
+  if (seriesDonationLinked && tokens.reason === 'refresh-in-progress') { setTimeout(() => { connectOnyuSoopChat().catch(() => {}); }, 10000); return false; }
   if (!tokens.ok || !tokens.accessToken) {
     onyuDiag('chat-token-missing', { reason: String(tokens.reason || tokens.status || '') });
     await refreshDonationIntegrationControl();
@@ -223,6 +245,7 @@ window.onyuConnectSoopChat = connectOnyuSoopChat;
 window.addEventListener('pagehide', disconnectOnyuSoopChat);
 
 window.onyuSetDonationIntegrationPreparation = async function (enabled) {
+  if (enabled !== true && seriesDonationLinked) { await seriesDonation({ action: 'disconnect' }); seriesDonationLinked = false; return { status: 'not-prepared' }; }
   const data = (await setDonationIntegrationPreparationFn({ enabled: enabled === true })).data || {};
   return data;
 };
@@ -244,21 +267,21 @@ window.onyuRequestStreamerVerification = async function (payload) {
 window.onyuRegisterOutfitDonationSession = async function (payload) {
   onyuDiag('picker-session-open', { chapter: String(payload && payload.chapterId || '') });
   try {
-    const data = (await registerOutfitDonationSessionFn(payload || {})).data || {};
+    const data = seriesDonationLinked ? await seriesDonation({ action: 'outfit-open' }) : (await registerOutfitDonationSessionFn(payload || {})).data || {};
     onyuDiag('picker-session-ready', { ok: !!data.sessionId });
     return data;
   } catch (error) { onyuDiag('picker-session-failed', onyuDiagError(error)); throw error; }
 };
 window.onyuConsumeOutfitDonationSession = async function (payload) {
   try {
-    const data = (await consumeOutfitDonationSessionFn(payload || {})).data || {};
+    const data = seriesDonationLinked ? await seriesDonation({ ...(payload || {}), action: 'outfit-confirm' }) : (await consumeOutfitDonationSessionFn(payload || {})).data || {};
     onyuDiag('outfit-donation-result', { count: Number(payload && payload.count) || 0, accepted: data.accepted === true, reason: String(data.reason || '') });
     return data;
   } catch (error) { onyuDiag('outfit-donation-failed', onyuDiagError(error)); throw error; }
 };
 window.onyuCloseOutfitDonationSession = async function (sessionId) {
   onyuDiag('picker-session-close');
-  return (await closeOutfitDonationSessionFn({ sessionId })).data || {};
+  return seriesDonationLinked ? seriesDonation({ action: 'outfit-close', sessionId }) : (await closeOutfitDonationSessionFn({ sessionId })).data || {};
 };
 
 window.onyuListPublicPlayerReviews = async function (payload) {
@@ -500,7 +523,9 @@ async function refreshDonationIntegrationControl() {
     const expiryText = data.expiresAt ? new Date(data.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '24시간 이내';
     if (active) {
       donationIntegrationStateEl.textContent = 'SOOP 방송 연결됨';
-      donationIntegrationDescriptionEl.textContent = `연동 만료: ${expiryText}. 만료·해제 때 서버의 SOOP 토큰을 삭제합니다. 의상 선택 화면이 열려 있을 때 한 번에 별풍선 50개 이상(LIVE)이 오면 꾸민 의상을 확정합니다.`;
+      donationIntegrationDescriptionEl.textContent = data.series
+        ? `SOOP 통합 로그인으로 연결됨. ${expiryText}까지 유지되고 게임이나 룰렛을 쓰면 14일로 다시 늘어납니다. 의상 선택 화면이 열려 있을 때 한 번에 별풍선 50개 이상(LIVE)이 후원되면 꾸민 의상이 선택됩니다. 해제하면 팬페이지 룰렛 연동도 함께 끝납니다.`
+        : `연동 만료: ${expiryText}. 만료·해제 때 서버의 SOOP 토큰을 삭제합니다. 의상 선택 화면이 열려 있을 때 한 번에 별풍선 50개 이상(LIVE)이 오면 꾸민 의상을 확정합니다.`;
     } else if (prepared) {
       donationIntegrationStateEl.textContent = window.onyuAuthState.donationSdkAvailable ? 'SOOP 연결 전' : '준비 동의됨';
       donationIntegrationDescriptionEl.textContent = window.onyuAuthState.donationSdkAvailable
@@ -534,7 +559,7 @@ async function refreshDonationIntegrationControl() {
 
 async function toggleDonationIntegrationPreparation() {
   const prepared = donationIntegrationToggleEl.dataset.prepared === 'true';
-  if (!prepared || !window.confirm('방송 후원 연동을 해제하고 저장된 연동 정보와 SOOP 토큰을 즉시 삭제할까요?')) return;
+  if (!prepared || !window.confirm(seriesDonationLinked ? '방송 후원 연동을 해제하고 저장된 SOOP 토큰을 즉시 삭제할까요? 팬페이지 후원 룰렛 연동도 함께 끝납니다. 로그인은 유지됩니다.' : '방송 후원 연동을 해제하고 저장된 연동 정보와 SOOP 토큰을 즉시 삭제할까요?')) return;
   donationIntegrationToggleEl.disabled = true;
   disconnectOnyuSoopChat();
   try { await window.onyuSetDonationIntegrationPreparation(false); await refreshDonationIntegrationControl(); }
